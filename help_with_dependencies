@@ -1,0 +1,27 @@
+# Check for conflicts
+pip check
+
+# If still issues, try pip-audit
+pip install pip-audit
+pip-audit
+
+# Or use pipdeptree to visualize dependencies
+pip install pipdeptree
+pipdeptree
+
+
+
+
+# Clean start (Python 3.12.10 compatible)
+python -m venv venv
+venv\Scripts\activate
+venv\Scripts\deactivate
+python -m pip install --upgrade pip setuptools wheel
+
+# Install dependencies (now compatible with Python 3.12)
+# - TensorFlow 2.16.0+ (replaces 2.14.0 which doesn't support Python 3.12)
+# - statsmodels 0.14.0+ (has pre-built Windows wheels)
+pip install -r requirements.txt
+
+# Verify no conflicts
+pip check

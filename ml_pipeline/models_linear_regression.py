@@ -1,0 +1,125 @@
+"""Linear Regression Model"""
+
+import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+from typing import Dict, Tuple, Any
+import logging
+
+from ml_pipeline.base_model import BaseModel
+
+logger = logging.getLogger(__name__)
+
+
+class LinearRegressionModel(BaseModel):
+    """Linear Regression model for stock price prediction"""
+    
+    def __init__(self):
+        super().__init__(name="linear_regression", model_type="regression")
+        self.model = LinearRegression()
+        self.scaler_params = None
+    
+    def train(self, X_train: np.ndarray, y_train: np.ndarray, **kwargs) -> Dict[str, Any]:
+        """
+        Train linear regression model
+        
+        Args:
+            X_train: Feature matrix (n_samples, n_features)
+            y_train: Target vector (n_samples,)
+        
+        Returns:
+            dict with training metrics
+        """
+        logger.info(f"Training {self.name}...")
+        
+        try:
+            self.model.fit(X_train, y_train)
+            
+            # Calculate training metrics
+            y_pred_train = self.model.predict(X_train)
+            mse = mean_squared_error(y_train, y_pred_train)
+            mae = mean_absolute_error(y_train, y_pred_train)
+            r2 = r2_score(y_train, y_pred_train)
+            
+            self.set_trained()
+            
+            metrics = {
+                'mse': float(mse),
+                'mae': float(mae),
+                'r2': float(r2),
+                'coefficients': self.model.coef_.tolist()[:5]  # Top 5
+            }
+            
+            logger.info(f"✅ {self.name} trained - MSE: {mse:.4f}, MAE: {mae:.4f}, R²: {r2:.4f}")
+            
+            return metrics
+            
+        except Exception as e:
+            logger.error(f"❌ Error training {self.name}: {str(e)}")
+            return {}
+    
+    def predict(self, X: np.ndarray, forecast_horizon: int = 30) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """
+        Make predictions for future prices
+        
+        Args:
+            X: Feature matrix for prediction
+            forecast_horizon: Number of days to forecast
+        
+        Returns:
+            Tuple of (predictions, upper_confidence, lower_confidence)
+        """
+        if not self.is_trained:
+            logger.warning(f"{self.name} not trained yet")
+            return np.array([]), np.array([]), np.array([])
+        
+        try:
+            # Make predictions
+            predictions = self.model.predict(X)
+            
+            # Calculate confidence intervals (simple std based)
+            std_dev = np.std(predictions) * 0.1  # 10% of std
+            upper = predictions + (1.96 * std_dev)  # 95% CI
+            lower = predictions - (1.96 * std_dev)
+            
+            return predictions, upper, lower
+            
+        except Exception as e:
+            logger.error(f"❌ Error in {self.name} prediction: {str(e)}")
+            return np.array([]), np.array([]), np.array([])
+    
+    def evaluate(self, y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, float]:
+        """
+        Evaluate model performance
+        
+        Args:
+            y_true: Actual values
+            y_pred: Predicted values
+        
+        Returns:
+            dict with evaluation metrics
+        """
+        try:
+            mse = mean_squared_error(y_true, y_pred)
+            mae = mean_absolute_error(y_true, y_pred)
+            rmse = np.sqrt(mse)
+            mape = np.mean(np.abs((y_true - y_pred) / y_true)) * 100
+            r2 = r2_score(y_true, y_pred)
+            
+            # Directional accuracy
+            y_true_direction = np.diff(y_true) > 0
+            y_pred_direction = np.diff(y_pred) > 0
+            directional_accuracy = np.mean(y_true_direction == y_pred_direction) * 100
+            
+            return {
+                'mse': float(mse),
+                'mae': float(mae),
+                'rmse': float(rmse),
+                'mape': float(mape),
+                'r2': float(r2),
+                'directional_accuracy': float(directional_accuracy)
+            }
+            
+        except Exception as e:
+            logger.error(f"❌ Error evaluating {self.name}: {str(e)}")
+            return {}
