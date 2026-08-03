@@ -21,7 +21,7 @@ packaging==23.2        # PINNED: <24.0 for langchain-core
 
 # ML Libraries
 scikit-learn==1.3.2
-statsmodels==0.14.0    # Pre-built Windows wheels (0.13.5 requires compiler)
+statsmodels==0.13.5    # Compatible ARIMA model library
 xgboost==2.0.3
 lightgbm==4.0.0
 

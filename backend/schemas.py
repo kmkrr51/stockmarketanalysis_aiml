@@ -9,10 +9,12 @@ from pydantic import BaseModel, Field
 # Stock Schemas
 class StockBase(BaseModel):
     ticker: str
+    exchange: str = "NYSE"  # NYSE, NASDAQ, NSE, BSE
     name: Optional[str] = None
     sector: Optional[str] = None
     market_cap: Optional[int] = None
     currency: str = "USD"
+    country: Optional[str] = None
 
 
 class StockCreate(StockBase):

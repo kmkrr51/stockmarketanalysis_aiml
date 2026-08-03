@@ -25,19 +25,36 @@ async def run_prediction(
     ticker: str,
     train_window: int = Query(180, ge=30, le=1000),
     forecast_horizon: int = Query(30, ge=1, le=365),
+    data_years: int = Query(1, ge=1, le=5),
+    exchange: str = Query("NYSE", regex="^(NYSE|NASDAQ|NSE|BSE)$"),
     models: list = Query(["linear_regression", "random_forest", "xgboost"]),
     db: Session = Depends(get_db)
 ):
     """
     Run predictions for a stock
-    Returns prediction_id for polling status
+    
+    Args:
+        ticker: Stock ticker (e.g., 'AAPL', 'INFY', 'TCS')
+        train_window: Days of historical data to use for training (30-1000)
+        forecast_horizon: Days to forecast ahead (1-365)
+        data_years: Years of historical data to fetch (1-5, default 1)
+        exchange: Stock exchange ('NYSE', 'NASDAQ', 'NSE', 'BSE')
+        models: List of model names to run
+    
+    Returns:
+        prediction_id for polling status
     """
-    logger.info(f"🔄 Prediction request for {ticker} with models: {models}")
+    logger.info(f"🔄 Prediction request for {ticker} ({exchange}) with models: {models}, data_years: {data_years}")
     
     try:
-        stock = db.query(Stock).filter(Stock.ticker == ticker.upper()).first()
+        # Query with both ticker and exchange for uniqueness
+        stock = db.query(Stock).filter(
+            Stock.ticker == ticker.upper(),
+            Stock.exchange == exchange.upper()
+        ).first()
+        
         if not stock:
-            raise HTTPException(status_code=404, detail=f"Stock {ticker} not found")
+            raise HTTPException(status_code=404, detail=f"Stock {ticker} on {exchange} not found")
         
         # Create prediction record
         prediction = Prediction(
@@ -51,10 +68,11 @@ async def run_prediction(
         db.commit()
         db.refresh(prediction)
         
-        # Queue async task
+        # Queue async task with data_years
         try:
             run_prediction_task(
-                prediction.id, ticker, train_window, forecast_horizon, models
+                prediction.id, ticker, train_window, forecast_horizon, models, 
+                exchange=exchange, data_years=data_years
             )
         except Exception as e:
             logger.warning(f"Could not queue async task (Celery may not be running): {str(e)}")
@@ -65,10 +83,12 @@ async def run_prediction(
         return {
             "status": "queued",
             "ticker": ticker,
+            "exchange": exchange,
             "prediction_id": prediction.id,
             "models": models,
             "train_window": train_window,
             "forecast_horizon": forecast_horizon,
+            "data_years": data_years,
             "message": "Prediction queued for processing"
         }
     

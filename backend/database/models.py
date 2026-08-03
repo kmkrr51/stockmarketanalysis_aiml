@@ -4,8 +4,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional, List
 
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, ForeignKey, TIMESTAMP, BigInteger, Numeric, Date, JSON, ARRAY, JSONB, UniqueConstraint, Index
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, ForeignKey, TIMESTAMP, BigInteger, Numeric, Date, JSON, ARRAY, UniqueConstraint, Index
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 import uuid
@@ -18,24 +18,28 @@ class Stock(Base):
     __tablename__ = "stocks"
 
     id = Column(Integer, primary_key=True, index=True)
-    ticker = Column(String(10), unique=True, nullable=False, index=True)
+    ticker = Column(String(20), nullable=False, index=True)  # Increased to support .NS/.BO suffixes
+    exchange = Column(String(20), nullable=False, default="NYSE", index=True)  # NYSE, NASDAQ, NSE, BSE
     name = Column(String(255), nullable=True)
     sector = Column(String(100), nullable=True)
     market_cap = Column(BigInteger, nullable=True)
     currency = Column(String(10), default="USD")
+    country = Column(String(50), nullable=True)  # USA, India, etc.
     is_active = Column(Boolean, default=True)
     created_at = Column(TIMESTAMP, default=datetime.utcnow)
     updated_at = Column(TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Unique constraint: ticker + exchange combination
+    __table_args__ = (
+        UniqueConstraint('ticker', 'exchange', name='uq_ticker_exchange'),
+        Index('idx_stocks_ticker_exchange', 'ticker', 'exchange'),
+    )
 
     # Relationships
     prices = relationship("StockPrice", back_populates="stock", cascade="all, delete-orphan")
     indicators = relationship("TechnicalIndicator", back_populates="stock", cascade="all, delete-orphan")
     predictions = relationship("Prediction", back_populates="stock", cascade="all, delete-orphan")
     evaluations = relationship("ModelEvaluation", back_populates="stock", cascade="all, delete-orphan")
-
-    __table_args__ = (
-        Index('idx_stocks_ticker', 'ticker'),
-    )
 
 
 class StockPrice(Base):

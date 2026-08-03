@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     ALPHA_VANTAGE_KEY: str = Field(default="", env="ALPHA_VANTAGE_KEY")
     IEX_CLOUD_KEY: str = Field(default="", env="IEX_CLOUD_KEY")
     
+    # NSE Configuration
+    NSE_ENABLED: bool = Field(default=True, env="NSE_ENABLED")
+    NSE_DEFAULT_YEARS: int = Field(default=5, ge=1, le=5, env="NSE_DEFAULT_YEARS")
+    NSE_FETCH_TIMEOUT: int = Field(default=30, env="NSE_FETCH_TIMEOUT")  # seconds
+    
     # ML Parameters
     TRAIN_WINDOW_DAYS: int = Field(default=180, env="TRAIN_WINDOW_DAYS")
     FORECAST_HORIZON_DAYS: int = Field(default=30, env="FORECAST_HORIZON_DAYS")
